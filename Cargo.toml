@@ -1,0 +1,25 @@
+[package]
+name = "trim"
+version = "0.1.0"
+edition = "2021"
+authors = ["Marius Doornenbal"]
+description = "A fast, multi-threaded tool to find and fix trailing spaces in files"
+license = "MIT"
+
+[lib]
+name = "trim"
+path = "src/lib.rs"
+
+[[bin]]
+name = "trim"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.4", features = ["derive"] }
+walkdir = "2.4"
+rayon = "1.8"
+anyhow = "1.0"
+indicatif = "0.17"
+
+[dev-dependencies]
+tempfile = "3.8"
