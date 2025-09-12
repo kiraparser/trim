@@ -53,24 +53,27 @@ fn main() -> Result<()> {
         println!();
     }
 
+    // Helper function to check if any path component is hidden
+    let is_hidden = |entry: &walkdir::DirEntry| -> bool {
+        entry.path().components().any(|component| {
+            if let std::path::Component::Normal(name) = component {
+                name.to_str().map(|s| s.starts_with('.')).unwrap_or(false)
+            } else {
+                false
+            }
+        })
+    };
+
     // Collect all files to process
     let mut files_to_process = Vec::new();
 
     for entry in WalkDir::new(&args.directory)
         .into_iter()
+        .filter_entry(|e| !is_hidden(e))
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())
     {
         let path = entry.path();
-
-        // Skip hidden files and directories
-        if path.file_name()
-            .and_then(|name| name.to_str())
-            .map(|name| name.starts_with('.'))
-            .unwrap_or(false)
-        {
-            continue;
-        }
 
         // Check if file has one of the specified extensions
         if let Some(extension) = path.extension()
