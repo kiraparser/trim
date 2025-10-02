@@ -53,15 +53,31 @@ fn main() -> Result<()> {
         println!();
     }
 
-    // Helper function to check if any path component is hidden
+    // Helper function to check if any path component (except the starting directory) is hidden
     let is_hidden = |entry: &walkdir::DirEntry| -> bool {
-        entry.path().components().any(|component| {
-            if let std::path::Component::Normal(name) = component {
-                name.to_str().map(|s| s.starts_with('.')).unwrap_or(false)
-            } else {
-                false
-            }
-        })
+        let start_path = std::path::Path::new(&args.directory);
+        let entry_path = entry.path();
+        
+        // Get the relative path from the starting directory
+        if let Ok(relative_path) = entry_path.strip_prefix(start_path) {
+            // Check if any component in the relative path is hidden
+            relative_path.components().any(|component| {
+                if let std::path::Component::Normal(name) = component {
+                    name.to_str().map(|s| s.starts_with('.')).unwrap_or(false)
+                } else {
+                    false
+                }
+            })
+        } else {
+            // If we can't get a relative path, fall back to checking all components
+            entry_path.components().any(|component| {
+                if let std::path::Component::Normal(name) = component {
+                    name.to_str().map(|s| s.starts_with('.')).unwrap_or(false)
+                } else {
+                    false
+                }
+            })
+        }
     };
 
     // Collect all files to process
@@ -130,29 +146,44 @@ fn main() -> Result<()> {
         .filter(|result| result.has_trailing_spaces)
         .collect();
 
-    if files_with_trailing.is_empty() {
+    let files_without_newline: Vec<_> = results
+        .iter()
+        .filter(|result| !result.ends_with_newline)
+        .collect();
+
+    let total_issues = files_with_trailing.len() + files_without_newline.len();
+
+    if total_issues == 0 {
         if args.verbose {
-            println!("\nNo trailing spaces found in any files!");
+            println!("\nNo issues found in any files!");
         } else {
             println!("0");
         }
     } else {
         if args.verbose {
-            println!("\nFound trailing spaces in {} files:", files_with_trailing.len());
+            if !files_with_trailing.is_empty() {
+                println!("\nFound trailing spaces in {} files:", files_with_trailing.len());
+                for result in &files_with_trailing {
+                    println!("\nFile: {}", result.path);
+                    println!("   Lines with trailing spaces: {:?}", result.lines_with_trailing_spaces);
+                }
+            }
 
-            for result in &files_with_trailing {
-                println!("\nFile: {}", result.path);
-                println!("   Lines with trailing spaces: {:?}", result.lines_with_trailing_spaces);
+            if !files_without_newline.is_empty() {
+                println!("\nFound {} files that don't end with newline:", files_without_newline.len());
+                for result in &files_without_newline {
+                    println!("   {}", result.path);
+                }
             }
 
             if args.fix {
-                println!("\nTrailing spaces have been removed from all files!");
+                println!("\nIssues have been fixed in all files!");
             } else {
-                println!("\nUse --fix to automatically remove trailing spaces");
+                println!("\nUse --fix to automatically fix trailing spaces and missing newlines");
             }
         } else {
-            // Non-verbose mode: just show the count
-            println!("{}", files_with_trailing.len());
+            // Non-verbose mode: just show the total count
+            println!("{}", total_issues);
         }
     }
 

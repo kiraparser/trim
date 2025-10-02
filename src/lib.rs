@@ -7,6 +7,7 @@ pub struct FileResult {
     pub path: String,
     pub has_trailing_spaces: bool,
     pub lines_with_trailing_spaces: Vec<usize>,
+    pub ends_with_newline: bool,
 }
 
 pub fn has_trailing_spaces(content: &str) -> (bool, Vec<usize>) {
@@ -35,6 +36,38 @@ pub fn has_trailing_spaces(content: &str) -> (bool, Vec<usize>) {
     }
 
     (!lines_with_trailing.is_empty(), lines_with_trailing)
+}
+
+pub fn ends_with_newline(content: &str) -> bool {
+    if content.is_empty() {
+        return true; // Empty files are considered to "end with newline" (no newline needed)
+    }
+    
+    // Check if the content ends with any type of newline
+    content.ends_with('\n') || content.ends_with('\r') || content.ends_with("\r\n")
+}
+
+pub fn ensure_ends_with_newline(content: &str) -> String {
+    if content.is_empty() {
+        return content.to_string();
+    }
+    
+    // Determine the appropriate newline to add based on existing line endings
+    let newline = if content.contains("\r\n") {
+        "\r\n"
+    } else if content.contains('\n') {
+        "\n"
+    } else if content.contains('\r') {
+        "\r"
+    } else {
+        "\n" // Default to Unix newline
+    };
+    
+    if ends_with_newline(content) {
+        content.to_string()
+    } else {
+        format!("{}{}", content, newline)
+    }
 }
 
 pub fn remove_trailing_spaces(content: &str) -> String {
@@ -77,10 +110,20 @@ pub fn process_file(path: &Path, fix: bool) -> Result<FileResult> {
         .with_context(|| format!("Failed to read file: {}", path.display()))?;
 
     let (has_trailing, lines_with_trailing) = has_trailing_spaces(&content);
+    let ends_with_newline = ends_with_newline(&content);
 
-    if has_trailing && fix {
-        let cleaned_content = remove_trailing_spaces(&content);
-        fs::write(path, cleaned_content)
+    if fix && (has_trailing || !ends_with_newline) {
+        let mut fixed_content = if has_trailing {
+            remove_trailing_spaces(&content)
+        } else {
+            content.clone()
+        };
+        
+        if !ends_with_newline {
+            fixed_content = ensure_ends_with_newline(&fixed_content);
+        }
+        
+        fs::write(path, fixed_content)
             .with_context(|| format!("Failed to write file: {}", path.display()))?;
     }
 
@@ -88,6 +131,7 @@ pub fn process_file(path: &Path, fix: bool) -> Result<FileResult> {
         path: path.to_string_lossy().to_string(),
         has_trailing_spaces: has_trailing,
         lines_with_trailing_spaces: lines_with_trailing,
+        ends_with_newline,
     })
 }
 
@@ -223,5 +267,43 @@ mod tests {
 
         let cleaned = remove_trailing_spaces(content);
         assert_eq!(cleaned, "line1\nline2\nline3\nline4\nline5");
+    }
+
+    #[test]
+    fn test_ends_with_newline() {
+        // Test files that end with newline
+        assert!(ends_with_newline("line1\n"));
+        assert!(ends_with_newline("line1\r"));
+        assert!(ends_with_newline("line1\r\n"));
+        assert!(ends_with_newline("line1\nline2\n"));
+
+        // Test files that don't end with newline
+        assert!(!ends_with_newline("line1"));
+        assert!(!ends_with_newline("line1\nline2"));
+
+        // Test empty file (considered to "end with newline" - no newline needed)
+        assert!(ends_with_newline(""));
+    }
+
+    #[test]
+    fn test_ensure_ends_with_newline() {
+        // Test files that already end with newline (should not change)
+        assert_eq!(ensure_ends_with_newline("line1\n"), "line1\n");
+        assert_eq!(ensure_ends_with_newline("line1\r"), "line1\r");
+        assert_eq!(ensure_ends_with_newline("line1\r\n"), "line1\r\n");
+
+        // Test files that don't end with newline (should add appropriate newline)
+        assert_eq!(ensure_ends_with_newline("line1"), "line1\n");
+        assert_eq!(ensure_ends_with_newline("line1\nline2"), "line1\nline2\n");
+
+        // Test with different line ending types
+        let windows_content = "line1\r\nline2";
+        assert_eq!(ensure_ends_with_newline(windows_content), "line1\r\nline2\r\n");
+
+        let mac_content = "line1\rline2";
+        assert_eq!(ensure_ends_with_newline(mac_content), "line1\rline2\r");
+
+        // Test empty file (should not change)
+        assert_eq!(ensure_ends_with_newline(""), "");
     }
 }
