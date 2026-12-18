@@ -183,7 +183,7 @@ mod tests {
 
         // Verify the file was actually fixed
         let content = fs::read_to_string(&file_path).unwrap();
-        assert_eq!(content, "line1\nline2\nline3\nline4");
+        assert_eq!(content, "line1\nline2\nline3\nline4\n");
     }
 
     #[test]
