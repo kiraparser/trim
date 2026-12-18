@@ -19,6 +19,11 @@ cargo build --release
 ```
 
 ## Usage
+What you want to add to your `~/.bashrc`:
+
+```bash
+alias trim="trim --extensions py,rs,txt,md,json,example,js,html,css,gitignore,svg,yml,yaml"
+```
 
 ### Basic Usage
 
