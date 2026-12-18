@@ -57,7 +57,7 @@ fn main() -> Result<()> {
     let is_hidden = |entry: &walkdir::DirEntry| -> bool {
         let start_path = std::path::Path::new(&args.directory);
         let entry_path = entry.path();
-        
+
         // Get the relative path from the starting directory
         if let Ok(relative_path) = entry_path.strip_prefix(start_path) {
             // Check if any component in the relative path is hidden

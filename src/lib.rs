@@ -42,7 +42,7 @@ pub fn ends_with_newline(content: &str) -> bool {
     if content.is_empty() {
         return true; // Empty files are considered to "end with newline" (no newline needed)
     }
-    
+
     // Check if the content ends with any type of newline
     content.ends_with('\n') || content.ends_with('\r') || content.ends_with("\r\n")
 }
@@ -51,7 +51,7 @@ pub fn ensure_ends_with_newline(content: &str) -> String {
     if content.is_empty() {
         return content.to_string();
     }
-    
+
     // Determine the appropriate newline to add based on existing line endings
     let newline = if content.contains("\r\n") {
         "\r\n"
@@ -62,7 +62,7 @@ pub fn ensure_ends_with_newline(content: &str) -> String {
     } else {
         "\n" // Default to Unix newline
     };
-    
+
     if ends_with_newline(content) {
         content.to_string()
     } else {
@@ -118,11 +118,11 @@ pub fn process_file(path: &Path, fix: bool) -> Result<FileResult> {
         } else {
             content.clone()
         };
-        
+
         if !ends_with_newline {
             fixed_content = ensure_ends_with_newline(&fixed_content);
         }
-        
+
         fs::write(path, fixed_content)
             .with_context(|| format!("Failed to write file: {}", path.display()))?;
     }
